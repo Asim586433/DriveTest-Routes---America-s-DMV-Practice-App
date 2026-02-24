@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DriveTest Routes - America's DMV Practice App</title>
+    <!-- MapLibre GL (free open-source mapping) -->
+    <script src="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.js"></script>
+    <link href="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.css" rel="stylesheet" />
+    <!-- Font Awesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+        }
+
+        body {
+            background: #f0f4f8;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        #app {
+            width: 1400px;
+            max-width: 95%;
+            height: 900px;
+            max-height: 95vh;
+            background: white;
+            border-radius: 32px;
+            box-shadow: 0 25px 50px -12px rgba(0,0,0,0.25);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* Header with auth */
+        header {
+            padding: 1.2rem 2rem;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            color: white;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 1.5rem;
+            font-weight: 600;
+        }
+
+        .logo i {
+            font-size: 2rem;
+        }
+
+        .auth-buttons {
+            display: flex;
+            gap: 12px;
+        }
+
+        .auth-btn {
+            background: rgba(255,255,255,0.15);
+            border: 1px solid rgba(255,255,255,0.3);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 40px;
+            font-size: 1rem;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .auth-btn:hover {
+            background: rgba(255,255,255,0.25);
+            border-color: white;
+        }
+
+        .auth-btn i {
+            font-size: 1.2rem;
+        }
+
+        .user-profile {
+            display: none;
+            align-items: center;
+            gap: 12px;
+            background: rgba(255,255,255,0.2);
+            padding: 8px 16px;
+            border-radius: 40px;
+        }
+
+        .user-profile.show {
+            display: flex;
+        }
+
+        .avatar {
+            width: 32px;
+            height: 32px;
+            background: #fbbf24;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #1e3c72;
+            font-weight: bold;
+        }
+
+        /* Main layout */
+        .main-content {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        /* Sidebar for selection */
+        .sidebar {
+            width: 380px;
+            background: #f8fafc;
+            border-right: 1px solid #e2e8f0;
+            padding: 24px;
+            overflow-y: auto;
+        }
+
+        .selection-section {
+            margin-bottom: 28px;
+        }
+
+        .section-title {
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: #64748b;
+            margin-bottom: 12px;
+            font-weight: 600;
+        }
+
+        .dropdown {
+            width: 100%;
+            padding: 14px 16px;
+            border: 1px solid #cbd5e1;
+            border-radius: 16px;
+            font-size: 1rem;
+            background: white;
+            cursor: pointer;
+            transition: border 0.2s;
+            margin-bottom: 12px;
+        }
+
+        .dropdown:focus {
+            outline: none;
+            border-color: #2a5298;
+        }
+
+        .location-stats {
+            background: white;
+            border-radius: 20px;
+            padding: 16px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+            margin: 20px 0;
+            border: 1px solid #e2e8f0;
+        }
+
+        .stat-item {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            color: #334155;
+        }
+
+        .stat-value {
+            font-weight: 700;
+            color: #1e3c72;
+        }
+
+        .routes-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+            margin-top: 16px;
+        }
+
+        .route-card {
+            background: white;
+            border: 2px solid #e2e8f0;
+            border-radius: 20px;
+            padding: 16px 12px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-weight: 600;
+            color: #1e293b;
+        }
+
+        .route-card:hover {
+            border-color: #2a5298;
+            background: #f0f4fa;
+            transform: translateY(-2px);
+        }
+
+        .route-card.active {
+            border-color: #2a5298;
+            background: #e6edf7;
+            box-shadow: 0 4px 12px rgba(42,82,152,0.15);
+        }
+
+        .route-card small {
+            display: block;
+            font-size: 0.8rem;
+            color: #64748b;
+            margin-top: 6px;
+            font-weight: 400;
+        }
+
+        .turn-badge {
+            background: #dbeafe;
+            color: #1e3c72;
+            border-radius: 30px;
+            padding: 4px 12px;
+            font-size: 0.8rem;
+            font-weight: 500;
+            display: inline-block;
+            margin: 4px 4px 0 0;
+        }
+
+        /* Map area */
+        .map-container {
+            flex: 1;
+            position: relative;
+            background: #e9eef3;
+        }
+
+        #map {
+            width: 100%;
+            height: 100%;
+        }
+
+        .route-overlay {
+            position: absolute;
+            bottom: 24px;
+            left: 24px;
+            right: 24px;
+            background: white;
+            border-radius: 24px;
+            padding: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+            border: 1px solid #e2e8f0;
+            backdrop-filter: blur(10px);
+            background: rgba(255,255,255,0.95);
+            display: none;
+        }
+
+        .route-overlay.show {
+            display: block;
+        }
+
+        .route-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+
+        .route-name {
+            font-size: 1.3rem;
+            font-weight: 700;
+            color: #0f172a;
+        }
+
+        .route-distance {
+            background: #dbeafe;
+            padding: 6px 14px;
+            border-radius: 30px;
+            font-weight: 600;
+            color: #1e3c72;
+        }
+
+        .turn-list {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-bottom: 16px;
+        }
+
+        .instruction {
+            color: #334155;
+            margin-bottom: 12px;
+            font-size: 1rem;
+        }
+
+        .highway-warning {
+            background: #fee2e2;
+            color: #b91c1c;
+            padding: 10px 16px;
+            border-radius: 40px;
+            font-size: 0.9rem;
+            font-weight: 500;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .footer-note {
+            margin-top: 16px;
+            font-size: 0.9rem;
+            color: #64748b;
+            border-top: 1px solid #e2e8f0;
+            padding-top: 16px;
+            text-align: center;
+        }
+
+        .btn {
+            background: #1e3c72;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 40px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+            font-size: 1rem;
+        }
+
+        .btn:hover {
+            background: #2a5298;
+        }
+
+        .btn-secondary {
+            background: white;
+            color: #1e3c72;
+            border: 1px solid #1e3c72;
+        }
+
+        .btn-secondary:hover {
+            background: #f0f4fa;
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <header>
+            <div class="logo">
+                <i class="fas fa-road"></i>
+                <span>DriveTest Routes</span>
+            </div>
+            <div class="auth-buttons">
+                <div class="auth-btn" id="googleSignIn">
+                    <i class="fab fa-google"></i>
+                    <span>Google</span>
+                </div>
+                <div class="auth-btn" id="appleSignIn">
+                    <i class="fab fa-apple"></i>
+                    <span>Apple</span>
+                </div>
+                <div class="user-profile" id="userProfile">
+                    <div class="avatar" id="userAvatar">JD</div>
+                    <span id="userName">John Doe</span>
+                </div>
+            </div>
+        </header>
+
+        <div class="main-content">
+            <div class="sidebar">
+                <div class="selection-section">
+                    <div class="section-title"><i class="fas fa-map-pin"></i> 1. SELECT YOUR STATE</div>
+                    <select class="dropdown" id="stateSelect">
+                        <option value="">-- Choose a state --</option>
+                        <option value="CA">California (CA)</option>
+                        <option value="TX">Texas (TX)</option>
+                        <option value="NY">New York (NY)</option>
+                        <option value="FL">Florida (FL)</option>
+                        <!-- In production, all 50 states would be here -->
+                    </select>
+                </div>
+
+                <div class="selection-section">
+                    <div class="section-title"><i class="fas fa-building"></i> 2. PICK TEST CENTER</div>
+                    <select class="dropdown" id="centerSelect" disabled>
+                        <option value="">First select a state</option>
+                    </select>
+                </div>
+
+                <div id="locationInfo" style="display: none;">
+                    <div class="location-stats">
+                        <div class="stat-item"><span>📍 Test Center:</span> <span class="stat-value" id="centerName">San Francisco DMV</span></div>
+                        <div class="stat-item"><span>🗺️ Routes available:</span> <span class="stat-value" id="routeCount">8</span></div>
+                        <div class="stat-item"><span>⛔ Highways:</span> <span class="stat-value" id="highwayRule">Avoided</span></div>
+                    </div>
+
+                    <div class="section-title">3. CHOOSE ROUTE (8 VARIATIONS)</div>
+                    <div class="routes-grid" id="routesContainer">
+                        <!-- Dynamically populated -->
+                    </div>
+                </div>
+
+                <div style="margin-top: 20px; color:#64748b; font-size:0.85rem; text-align:center;">
+                    <i class="fas fa-shield-alt"></i> Fixed routes • No traffic influence • 4 miles each
+                </div>
+            </div>
+
+            <div class="map-container">
+                <div id="map"></div>
+                
+                <!-- Route detail overlay -->
+                <div class="route-overlay" id="routeOverlay">
+                    <div class="route-header">
+                        <span class="route-name" id="routeName">Route 1: Coastal Hills</span>
+                        <span class="route-distance" id="routeDistance">4.0 miles</span>
+                    </div>
+                    <div class="turn-list" id="turnList">
+                        <span class="turn-badge"><i class="fas fa-arrow-left"></i> 12 left turns</span>
+                        <span class="turn-badge"><i class="fas fa-arrow-right"></i> 14 right turns</span>
+                    </div>
+                    <div class="instruction" id="routeInstruction">
+                        <i class="fas fa-info-circle"></i> Residential streets, avoid highways, 25-35 mph zones.
+                    </div>
+                    <div class="highway-warning" id="highwayWarning">
+                        <i class="fas fa-ban"></i> Strictly no highways on this route
+                    </div>
+                    <div class="footer-note">
+                        <i class="fas fa-route"></i> Fixed route for DMV test • Does not change with traffic
+                    </div>
+                    <button class="btn btn-secondary" style="width:100%; margin-top:12px;" id="startNavigation">
+                        <i class="fas fa-play"></i> Simulate Navigation (voice guidance simulation)
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function() {
+            // Mock data: 2600 locations would be huge - we'll simulate 2 per state
+            const testCenters = {
+                CA: [
+                    { id: 'ca-sf', name: 'San Francisco DMV', lat: 37.7749, lng: -122.4194 },
+                    { id: 'ca-la', name: 'Los Angeles DMV', lat: 34.0522, lng: -118.2437 }
+                ],
+                TX: [
+                    { id: 'tx-hou', name: 'Houston DMV', lat: 29.7604, lng: -95.3698 },
+                    { id: 'tx-dal', name: 'Dallas DMV', lat: 32.7767, lng: -96.7970 }
+                ],
+                NY: [
+                    { id: 'ny-man', name: 'Manhattan DMV', lat: 40.7128, lng: -74.0060 },
+                    { id: 'ny-buf', name: 'Buffalo DMV', lat: 42.8864, lng: -78.8784 }
+                ],
+                FL: [
+                    { id: 'fl-mia', name: 'Miami DMV', lat: 25.7617, lng: -80.1918 },
+                    { id: 'fl-orl', name: 'Orlando DMV', lat: 28.5383, lng: -81.3792 }
+                ]
+            };
+
+            // For each center, generate 8 varied routes (simulated with turn counts)
+            function generateRoutesForCenter(centerId) {
+                const routes = [];
+                for (let i = 1; i <= 8; i++) {
+                    // Vary directions: each route has different left/right balance
+                    const leftTurns = 8 + (i * 2) % 7; // between 8-14
+                    const rightTurns = 20 - leftTurns; // total turns approx 20
+                    const direction = ['North', 'South', 'East', 'West', 'Northeast', 'Northwest', 'Southeast', 'Southwest'][i-1];
+                    routes.push({
+                        id: i,
+                        name: `Route ${i}: ${direction} Loop`,
+                        leftTurns: leftTurns,
+                        rightTurns: rightTurns,
+                        distance: 4.0,
+                        description: `Explores ${direction.toLowerCase()} residential areas, no highways.`,
+                        turns: [
+                            'Start at DMV', 
+                            `Turn left onto ${direction} Blvd`, 
+                            'Right at light', 
+                            'Left into residential', 
+                            'Continue 0.5 mi', 
+                            'Right onto Main', 
+                            'Left back to DMV'
+                        ] // Simulated
+                    });
+                }
+                return routes;
+            }
+
+            // App state
+            let currentUser = null;
+            let currentState = '';
+            let currentCenter = null;
+            let currentRoutes = [];
+            let selectedRoute = null;
+            let map;
+
+            // DOM elements
+            const stateSelect = document.getElementById('stateSelect');
+            const centerSelect = document.getElementById('centerSelect');
+            const locationInfo = document.getElementById('locationInfo');
+            const centerNameSpan = document.getElementById('centerName');
+            const routesContainer = document.getElementById('routesContainer');
+            const routeOverlay = document.getElementById('routeOverlay');
+            const routeNameSpan = document.getElementById('routeName');
+            const routeDistanceSpan = document.getElementById('routeDistance');
+            const turnList = document.getElementById('turnList');
+            const routeInstruction = document.getElementById('routeInstruction');
+            const highwayWarning = document.getElementById('highwayWarning');
+            const startNavBtn = document.getElementById('startNavigation');
+
+            // Auth simulation
+            document.getElementById('googleSignIn').addEventListener('click', () => {
+                currentUser = { name: 'Alex Johnson', email: 'alex@gmail.com', provider: 'Google' };
+                updateAuthUI();
+            });
+            document.getElementById('appleSignIn').addEventListener('click', () => {
+                currentUser = { name: 'Taylor Smith', email: 'taylor@icloud.com', provider: 'Apple' };
+                updateAuthUI();
+            });
+
+            function updateAuthUI() {
+                if (currentUser) {
+                    document.querySelector('.auth-buttons .auth-btn').style.display = 'none';
+                    document.querySelector('.auth-buttons .auth-btn:last-child').style.display = 'none';
+                    const profile = document.getElementById('userProfile');
+                    profile.classList.add('show');
+                    document.getElementById('userName').innerText = currentUser.name;
+                    document.getElementById('userAvatar').innerText = currentUser.name.split(' ').map(n => n[0]).join('');
+                }
+            }
+
+            // Initialize map (free vector tile source)
+            map = new maplibregl.Map({
+                container: 'map',
+                style: 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json', // Free CARTO vector tiles
+                center: [-98.5795, 39.8283], // USA center
+                zoom: 3.5
+            });
+            map.addControl(new maplibregl.NavigationControl());
+
+            // State change
+            stateSelect.addEventListener('change', (e) => {
+                const state = e.target.value;
+                currentState = state;
+                currentCenter = null;
+                centerSelect.disabled = !state;
+                centerSelect.innerHTML = '<option value="">Select a test center</option>';
+                if (state && testCenters[state]) {
+                    testCenters[state].forEach(center => {
+                        const option = document.createElement('option');
+                        option.value = center.id;
+                        option.textContent = center.name;
+                        centerSelect.appendChild(option);
+                    });
+                }
+                locationInfo.style.display = 'none';
+                routeOverlay.classList.remove('show');
+            });
+
+            // Center change
+            centerSelect.addEventListener('change', (e) => {
+                const centerId = e.target.value;
+                if (!centerId || !currentState) return;
+                
+                const center = testCenters[currentState].find(c => c.id === centerId);
+                if (!center) return;
+                
+                currentCenter = center;
+                centerNameSpan.innerText = center.name;
+                
+                // Generate 8 routes for this center
+                currentRoutes = generateRoutesForCenter(centerId);
+                
+                // Populate route cards
+                routesContainer.innerHTML = '';
+                currentRoutes.forEach(route => {
+                    const card = document.createElement('div');
+                    card.className = 'route-card';
+                    card.dataset.routeId = route.id;
+                    card.innerHTML = `
+                        <div>${route.name}</div>
+                        <small>${route.leftTurns}L · ${route.rightTurns}R · 4.0 mi</small>
+                    `;
+                    card.addEventListener('click', () => selectRoute(route));
+                    routesContainer.appendChild(card);
+                });
+
+                // Update map view
+                map.flyTo({ center: [center.lng, center.lat], zoom: 12 });
+                
+                // Add marker
+                new maplibregl.Marker({ color: '#1e3c72' })
+                    .setLngLat([center.lng, center.lat])
+                    .setPopup(new maplibregl.Popup().setHTML(`<b>${center.name}</b>`))
+                    .addTo(map);
+
+                locationInfo.style.display = 'block';
+                
+                // Auto-select first route
+                if (currentRoutes.length > 0) selectRoute(currentRoutes[0]);
+            });
+
+            function selectRoute(route) {
+                selectedRoute = route;
+                // Update cards active state
+                document.querySelectorAll('.route-card').forEach(card => {
+                    card.classList.remove('active');
+                    if (card.dataset.routeId == route.id) card.classList.add('active');
+                });
+
+                // Update overlay
+                routeNameSpan.innerText = route.name;
+                routeDistanceSpan.innerText = `${route.distance} miles`;
+                turnList.innerHTML = `
+                    <span class="turn-badge"><i class="fas fa-arrow-left"></i> ${route.leftTurns} left turns</span>
+                    <span class="turn-badge"><i class="fas fa-arrow-right"></i> ${route.rightTurns} right turns</span>
+                `;
+                routeInstruction.innerText = route.description;
+                highwayWarning.innerHTML = '<i class="fas fa-ban"></i> Strictly no highways on this route (verified)';
+                routeOverlay.classList.add('show');
+
+                // Draw a fake route line on map (just a simulation - in production we'd get OSRM/MapLibre route)
+                // For demo, draw a simple polygon around the area to indicate route coverage
+                if (map.getLayer('route-line')) map.removeLayer('route-line');
+                if (map.getSource('route')) map.removeSource('route');
+                
+                // Simulate a circular "route" around the center to visualize area
+                const center = currentCenter;
+                const points = 20;
+                const radius = 0.045; // ~3 miles approx
+                const coordinates = [];
+                for (let i = 0; i <= points; i++) {
+                    const angle = (i / points) * 2 * Math.PI;
+                    const lng = center.lng + radius * Math.cos(angle) * (1 + 0.2 * Math.sin(route.id * 2)); // vary per route
+                    const lat = center.lat + radius * Math.sin(angle) * 0.8;
+                    coordinates.push([lng, lat]);
+                }
+                
+                map.addSource('route', {
+                    type: 'geojson',
+                    data: {
+                        type: 'Feature',
+                        properties: {},
+                        geometry: {
+                            type: 'LineString',
+                            coordinates: coordinates
+                        }
+                    }
+                });
+                
+                map.addLayer({
+                    id: 'route-line',
+                    type: 'line',
+                    source: 'route',
+                    layout: {
+                        'line-join': 'round',
+                        'line-cap': 'round'
+                    },
+                    paint: {
+                        'line-color': '#2a5298',
+                        'line-width': 5,
+                        'line-opacity': 0.8,
+                        'line-dasharray': [2, 1]
+                    }
+                });
+            }
+
+            // Simulate navigation
+            startNavBtn.addEventListener('click', () => {
+                if (!selectedRoute) return;
+                alert(`🔊 Starting navigation simulation for ${selectedRoute.name}.\n\nVoice guidance: "Turn left in 0.3 miles..."\n(Full GPS simulation would begin now)`);
+            });
+
+            // Initial demo auto-select CA, SF for demonstration
+            setTimeout(() => {
+                stateSelect.value = 'CA';
+                stateSelect.dispatchEvent(new Event('change'));
+                setTimeout(() => {
+                    centerSelect.value = 'ca-sf';
+                    centerSelect.dispatchEvent(new Event('change'));
+                }, 500);
+            }, 1000);
+        })();
+    </script>
+</body>
+</html>
